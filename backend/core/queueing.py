@@ -8,12 +8,15 @@ from core.config import REDIS_URL
 
 broker = Redis.from_url(REDIS_URL, decode_responses=True)
 QUEUE = 'compute_requests'
+KINDS = ('decompose', 'train', 'trial')
 
-def submit(user, payload):
+def submit(user, payload, kind='decompose'):
+    if kind not in KINDS:
+        raise HTTPException(400, detail='未知计算类型')
     token = uuid4().hex
-    item = {'token': token, 'owner': user['sub'], 'input': payload}
+    item = {'token': token, 'owner': user['sub'], 'input': payload, 'kind': kind}
     with broker.pipeline() as pipe:
-        pipe.set(f'compute:{token}', json.dumps({'owner': user['sub'], 'status': 'queued'}), ex=86400)
+        pipe.set(f'compute:{token}', json.dumps({'owner': user['sub'], 'status': 'queued', 'kind': kind}), ex=86400)
         pipe.rpush(QUEUE, json.dumps(item))
         pipe.execute()
     return {'token': token, 'status': 'queued'}

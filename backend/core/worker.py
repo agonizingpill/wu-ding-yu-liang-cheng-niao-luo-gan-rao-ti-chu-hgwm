@@ -3,9 +3,10 @@ from pathlib import Path
 from traceback import print_exc
 
 from core.queueing import QUEUE, broker
-from domain.learning import calculate
+from domain.learning import calculate, evaluate, train
 
 pulse = Path('/tmp/compute-heartbeat')
+KINDS = {'decompose': calculate, 'train': train, 'trial': evaluate}
 
 def serve():
     while True:
@@ -15,9 +16,10 @@ def serve():
         if item is None:
             continue
         job = json.loads(item)
-        status = {'owner': job['owner'], 'input': job['input']}
+        kind = job.get('kind', 'decompose')
+        status = {'owner': job['owner'], 'input': job['input'], 'kind': kind}
         try:
-            status.update(status='ready', result=calculate(job['input']))
+            status.update(status='ready', result=KINDS.get(kind, calculate)(job['input']))
         except ValueError as exc:
             status.update(status='rejected', detail=str(exc))
         except Exception:

@@ -10,12 +10,23 @@
 - 三轴脉冲原始窗 `weight_windows`，字段为 `gauge`（秤架）、`probes`（载荷／风振／底座）、`rain_mm`（原始雨量 mm）、`protected`（手工保留）、`state`（数据状态）。模型约束位于 `backend/domain/weight_windows_model.py`，规则位于 `weight_windows_service.py`。
 - 鸟落脉冲复核 `artifact_flags`，字段为 `window_code`（嫌疑窗）、`score`（独立成分残差）、`limit_value`（分位阈值）、`action`（复核动作）、`token`（分析号）。模型约束位于 `backend/domain/artifact_flags_model.py`，规则位于 `artifact_flags_service.py`。
 - 有效雨列签发 `rain_series`，字段为 `gauge`（秤架）、`flag`（复核签条）、`total`（有效累积 mm）、`n_windows`（签发时窗数）、`omitted`（排除时窗数）。模型约束位于 `backend/domain/rain_series_model.py`，规则位于 `rain_series_service.py`。
+- 人工盲测标签 `blind_labels`，字段为 `window_code`（观测窗）、`label`（真雨／鸟落）。盲测窗不进训练基线，只供新旧模型同批盲测。模型约束位于 `backend/domain/blind_labels_model.py`，规则位于 `blind_labels_service.py`。
+- 候选判别模型 `model_candidates`，字段为 `gauge`（秤架）、`params`（留出窗数／分位阈值／随机种子）、`baseline`（基线窗数）、`token`（训练任务）。按秤训练，训练基线自动排除盲测窗。模型约束位于 `backend/domain/model_candidates_model.py`，规则位于 `model_candidates_service.py`。
+- 新旧模型试跑测评 `model_trials`，字段为 `candidate`（候选模型）、`revision`（标签版次）、`false_deduct_old`／`false_deduct_new`（错扣真雨次数）、`miss_old`／`miss_new`（漏判鸟落次数）、`token`（试跑任务）。模型约束位于 `backend/domain/model_trials_model.py`，规则位于 `model_trials_service.py`。
+- 判别模型换版 `model_changeovers`，字段为 `candidate`（候选模型）、`trial`（试跑测评）、`from_model`／`to_model`（旧版／新版）。模型约束位于 `backend/domain/model_changeovers_model.py`，规则位于 `model_changeovers_service.py`。
 
 团队为模拟的7 人学校气象社，负责检查屋顶雨量秤读数。
 
 学生原来把三轴数据汇成一张工作表。鸟落脉冲容易混作雨滴，手工保留约定有时漏传，新积雨量也难追到被排除的窗口。
 
 经归零的秤架给出三轴窗口，社团复核员签发附排除窗计数的有效雨列。
+
+### 判别模型换版约定
+
+1. 工作台按秤训练候选模型，人工标注的盲测窗不进训练基线。
+2. 新旧模型测同一批盲测窗，错扣真雨和漏判鸟落的次数都没增加才准换版。
+3. 换版前更正盲测标签会使已登记的试跑作废，需重测；更正与换版同时提交时，更正先办成就拦住换版。
+4. 试跑期间照旧用当前版判分；换版后旧判分失效，签认前得重算；试跑分数不能拿去签认剔除。
 
 ### 一天的业务操作
 
@@ -55,6 +66,10 @@ Compose 运行 Nginx、Python FastAPI、独立 Redis 消费进程、SQL 数据�
 | 三轴脉冲原始窗 | `/weight_windows` /weight_windows/note-window，/weight_windows/protect-window | `frontend/src/pages/weight_windows.js` |
 | 鸟落脉冲复核 | `/artifact_flags` /artifact_flags/decompose，/artifact_flags/classify-pulse | `frontend/src/pages/artifact_flags.js` |
 | 有效雨列签发 | `/rain_series` /rain_series/publish-rain | `frontend/src/pages/rain_series.js` |
+| 人工盲测标签 | `/blind_labels` /blind_labels/note-label，/blind_labels/correct-label | `frontend/src/pages/blind_labels.js` |
+| 候选判别模型 | `/model_candidates` /model_candidates/train，/model_candidates/register | `frontend/src/pages/model_candidates.js` |
+| 新旧模型试跑 | `/model_trials` /model_trials/evaluate，/model_trials/record | `frontend/src/pages/model_trials.js` |
+| 判别模型换版 | `/model_changeovers` /model_changeovers/switch | `frontend/src/pages/model_changeovers.js` |
 
 SQL 实体与约束在 `backend/domain` 下维护。前端使用原生 ES modules。核心算子为 FastICA + 分位残差。标准化三路基线后用 FastICA 分解，取分量最大绝对值。末 12 条保留作 0.95 判别门槛。
 

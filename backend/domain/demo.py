@@ -2,6 +2,7 @@ from domain.roof_gauges_model import roof_gauges
 from domain.weight_windows_model import weight_windows
 from domain.artifact_flags_model import artifact_flags
 from domain.rain_series_model import rain_series
+from domain.blind_labels_model import blind_labels
 
 FIXTURES = [
     (roof_gauges, [{'code': 'G-SCI', 'building': '科教楼东', 'tared': True, 'window': '11-24 14:30'},
@@ -300,6 +301,12 @@ FIXTURES = [
   'limit_value': 3.1,
   'action': '保留',
   'token': 'pulse-seed'}]),
+    (blind_labels, [{'code': 'LABEL-00', 'window_code': 'W-03', 'label': '真雨'},
+ {'code': 'LABEL-01', 'window_code': 'W-08', 'label': '真雨'},
+ {'code': 'LABEL-02', 'window_code': 'W-13', 'label': '真雨'},
+ {'code': 'LABEL-03', 'window_code': 'W-09', 'label': '鸟落'},
+ {'code': 'LABEL-04', 'window_code': 'W-10', 'label': '鸟落'},
+ {'code': 'LABEL-05', 'window_code': 'W-24', 'label': '鸟落'}]),
     (rain_series, [{'code': 'RAIN-0',
   'gauge': 'G-SCI',
   'flag': 'PULSE-0',
